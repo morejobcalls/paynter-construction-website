@@ -1137,6 +1137,15 @@
     // Silently show success to them and send nothing, so a bot flood never reaches the CRM.
     const FORM_LOADED_AT = Date.now();
 
+    // Second spam guard: sales pitches typed into the estimate form. Never drops anyone silently:
+    // the visitor sees a message and can fix it or call, so a real homeowner is never lost.
+    const PITCH = /https?:\/\/|www\.|reply (yes|stop)\b|opt out|virtual assistant|\bVAs?\b.{0,12}(hire|team)|\bmca\b|merchant cash|\bSEO\b|top 3 (in|google)|help (local|small|other)?\s*business(es)?\b|business owners|your (web)?site\b.{0,40}(sales|search|traffic|ranking|private|offer)|through your website (because|asking)|(trained|custom) AI|24\/7 receptionist|sponsor(ing)?\b|people already searching|requesting .{0,30}contractors to quote/i;
+    function estimateFormProblem(address, message) {
+      if (!/\d/.test(address) || !/[a-z]{2}/i.test(address)) return 'address';
+      if (PITCH.test(message)) return 'pitch';
+      return '';
+    }
+
     document.getElementById('estimate-form').addEventListener('submit', async function(e) {
       e.preventDefault();
 
@@ -1166,6 +1175,17 @@
         errBox.textContent = 'Please enter a valid 10-digit phone number.';
         errBox.classList.remove('hidden');
         document.getElementById('phone').focus();
+        return;
+      }
+      const problem = estimateFormProblem(address, document.getElementById('message').value);
+      if (problem) {
+        errBox.textContent = problem === 'address'
+          ? 'Please enter the street address or city and ZIP code for your project, or call us at (916) 316-2642.'
+          : 'This form is for project estimates only, and links can\u2019t be sent through it. If you have a project, please remove any links or sales wording and try again, or call us at (916) 316-2642.';
+        errBox.classList.remove('hidden');
+        document.getElementById(problem === 'address' ? 'address' : 'message').focus();
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: 'form_spam_check', form: 'estimate', reason: problem });
         return;
       }
       errBox.classList.add('hidden');
